@@ -2,6 +2,7 @@
 
 package com.metrolist.android.ui.menu
 
+import com.metrolist.android.playback.VideoDownloads
 import android.widget.Toast
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -106,6 +107,7 @@ internal fun rememberMediaDownloadAction(
     var preparingRemoval by remember(item.id) { mutableStateOf(false) }
     var awaitingPermission by remember(item.id) { mutableStateOf(false) }
     var pendingRemovalIds by remember(item.id) { mutableStateOf<Set<String>?>(null) }
+    var showChoice by remember(item.id) { mutableStateOf(false) }
 
     fun remove(ids: Set<String>) {
         if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
@@ -122,6 +124,64 @@ internal fun rememberMediaDownloadAction(
                 ).show()
             refreshKey++
         }
+    }
+
+    fun startAudioDownload() {
+        awaitingPermission = true
+        var requestingPermission = true
+        requireDownloadNotifications {
+            if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
+            if (onDownload != null) {
+                onDownload()
+            } else {
+                scope.launch {
+                    try {
+                        val songs =
+                            if (item is PlaylistItem && !item.isLocal && !item.id.startsWith("auto:")) {
+                                database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id).playlistSongs()
+                            } else {
+                                loadSongs()
+                            }
+                        val count = downloadManager.downloadAll(songs)
+                        Toast
+                            .makeText(
+                                context,
+                                getPluralString(Res.plurals.queued_downloads, count, count),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        refreshKey++
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (_: Exception) {
+                        Toast.makeText(context, getString(Res.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+            awaitingPermission = false
+            if (!requestingPermission) onDismiss()
+        }
+        requestingPermission = false
+    }
+
+    fun startDownload(choice: DownloadChoice) {
+        if (choice.video) {
+            scope.launch {
+                try {
+                    val songs =
+                        if (item is PlaylistItem && !item.isLocal && !item.id.startsWith("auto:")) {
+                            database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id).playlistSongs()
+                        } else {
+                            loadSongs()
+                        }
+                    VideoDownloads.enqueue(context, songs, choice.maxHeight, choice.saveToGallery)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    Toast.makeText(context, getString(Res.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        if (choice.audio) startAudioDownload() else onDismiss()
     }
 
     return MediaDownloadAction(
@@ -163,44 +223,21 @@ internal fun rememberMediaDownloadAction(
                     }
                 }
             } else {
-                awaitingPermission = true
-                var requestingPermission = true
-                requireDownloadNotifications {
-                    if (item is PlaylistItem) downloadManager.trackPlaylist(item.id)
-                    if (onDownload != null) {
-                        onDownload()
-                    } else {
-                        scope.launch {
-                            try {
-                                val songs =
-                                    if (item is PlaylistItem && !item.isLocal && !item.id.startsWith("auto:")) {
-                                        database.loadAndCachePlaylist(GlobalYouTubeRepository.instance, item.id).playlistSongs()
-                                    } else {
-                                        loadSongs()
-                                    }
-                                val count = downloadManager.downloadAll(songs)
-                                Toast
-                                    .makeText(
-                                        context,
-                                        getPluralString(Res.plurals.queued_downloads, count, count),
-                                        Toast.LENGTH_SHORT,
-                                    ).show()
-                                refreshKey++
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                Toast.makeText(context, getString(Res.string.home_load_item_failed, item.title), Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    }
-                    awaitingPermission = false
-                    if (!requestingPermission) onDismiss()
-                }
-                requestingPermission = false
+                // Ask first: song only, video only or both, video quality and gallery
+                showChoice = true
             }
         },
-        isConfirming = { preparingRemoval || awaitingPermission || pendingRemovalIds != null },
+        isConfirming = { preparingRemoval || awaitingPermission || pendingRemovalIds != null || showChoice },
         confirmationDialog = { onConfirmed ->
+            if (showChoice) {
+                DownloadChoiceDialog(
+                    onDismiss = { showChoice = false },
+                    onConfirm = { choice ->
+                        showChoice = false
+                        startDownload(choice)
+                    },
+                )
+            }
             PopupContent(pendingRemovalIds) { ids ->
                 AlertDialog(
                     onDismissRequest = { pendingRemovalIds = null },

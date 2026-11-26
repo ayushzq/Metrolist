@@ -1027,17 +1027,4 @@ private fun SettingsGroupRegistryBuilder.videoPlaybackSettings(host: SharedSetti
         settings.musicVideoPlaybackEnabled = enabled
         host.onSettingChanged(SettingsChangeEffect.VIDEO_PLAYBACK, enabled)
     }
-    choice(
-        id = "musicVideoQuality",
-        title = stringResource(Res.string.music_video_quality),
-        description = stringResource(Res.string.music_video_quality_desc),
-        valueLabel = musicVideoQualityChoices.firstOrNull { it.id == settings.musicVideoQuality.name }?.label,
-        choices = musicVideoQualityChoices,
-        selectedChoiceId = settings.musicVideoQuality.name,
-        enabled = settings.musicVideoPlaybackEnabled,
-    ) { choiceId ->
-        runCatching { MusicVideoQuality.valueOf(choiceId) }.getOrNull()?.let {
-            settings.musicVideoQuality = it
-        }
-    }
 }

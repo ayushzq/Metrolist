@@ -790,33 +790,11 @@ fun StorageSettingsScreen(
             }
 
             SettingsSubScreenGroup(
-                title = stringResource(Res.string.music_video_quality),
+                title = stringResource(Res.string.clear_music_video_cache),
             ) {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    SettingsSubScreenItemRow(
-                        item =
-                            listChooserSettingsItem(
-                                title = stringResource(Res.string.music_video_quality),
-                                description = stringResource(Res.string.music_video_quality_desc),
-                                options = MusicVideoQuality.entries,
-                                selectedOption = musicVideoQuality,
-                                optionToString = {
-                                    when (it) {
-                                        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
-                                        MusicVideoQuality.P2160 -> stringResource(Res.string.music_video_quality_max)
-                                        else -> stringResource(Res.string.music_video_quality_resolution, it.name.drop(1))
-                                    }
-                                },
-                                onOptionSelected = { option ->
-                                    Settings.shared.musicVideoQuality = option
-                                    musicVideoQuality = option
-                                },
-                            ),
-                        isFirst = true,
-                        isLast = false,
-                    )
                     SettingsSubScreenItemRow(
                         item =
                             SettingsSubScreenItem(
@@ -824,7 +802,7 @@ fun StorageSettingsScreen(
                                 description = stringResource(Res.string.clear_music_video_cache_desc),
                                 onClick = { clearMusicVideoCacheDialog = true },
                             ),
-                        isFirst = false,
+                        isFirst = true,
                         isLast = true,
                     )
                 }
