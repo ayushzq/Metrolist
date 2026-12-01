@@ -143,7 +143,8 @@ internal typealias AndroidCrossfadeState = PlaybackCrossfadeState<SongItem>
 
 internal const val QUEUE_AUTO_LOAD_LIMIT = 2
 internal const val REPORTING_TAG = "DeviceConnectReporting"
-private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 720
+// Auto follows the connection: up to 1080p, stepping down when the video stalls
+private const val ANDROID_AUTO_VIDEO_MAX_HEIGHT = 1080
 
 internal suspend fun releaseIdleTokenProvider(
     playbackRequested: Flow<Boolean>,
